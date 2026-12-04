@@ -3,7 +3,9 @@ const std = @import("std");
 const Point = struct { column: usize, row: usize };
 
 pub fn main(init: std.process.Init) !void {
-    _ = init;
+    const input = @embedFile("data.txt");
+    const part1Result = try part1(input, init.gpa);
+    std.debug.print("part1: {d}\n", .{part1Result});
 }
 
 pub fn part1(input: []const u8, allocator: std.mem.Allocator) !usize {
