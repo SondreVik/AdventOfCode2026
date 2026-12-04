@@ -9,7 +9,9 @@ const Vector = struct { column: i64, row: i64 };
 pub fn main(init: std.process.Init) !void {
     const input = @embedFile("data.txt");
     const part1Result = try part1(input, init.gpa);
+    const part2Result = try part2(input, init.gpa);
     std.debug.print("part1: {d}\n", .{part1Result});
+    std.debug.print("part2: {d}\n", .{part2Result});
 }
 
 pub fn part1(input: []const u8, allocator: std.mem.Allocator) !usize {
