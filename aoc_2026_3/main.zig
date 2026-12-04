@@ -1,6 +1,10 @@
 const std = @import("std");
 
-const Point = struct { column: usize, row: usize };
+const Point = struct { column: i64, row: i64 };
+
+const Side = struct { start: Point, end: Point };
+
+const Vector = struct { column: i64, row: i64 };
 
 pub fn main(init: std.process.Init) !void {
     const input = @embedFile("data.txt");
@@ -15,15 +19,24 @@ pub fn part1(input: []const u8, allocator: std.mem.Allocator) !usize {
         allocator.free(matrix);
     }
     var count: usize = 0;
-    var point: Point = .{ .column = 0, .row = 0 };
 
-    while (point.row < matrix.len) : (point.row += 1) {
-        point.column = 0;
-        while (point.column < matrix[point.row].len) : (point.column += 1) {
+    for (matrix, 0..) |row, row_index| {
+        for (row, 0..) |_, column_index| {
+            const point: Point = .{ .row = @intCast(row_index), .column = @intCast(column_index) };
             count += try countSquares(matrix, point);
         }
     }
 
+    return count;
+}
+
+pub fn part2(input: []const u8, allocator: std.mem.Allocator) !usize {
+    const matrix = try parse(input, allocator);
+    defer {
+        for (matrix) |row| allocator.free(row);
+        allocator.free(matrix);
+    }
+    const count = try countAllSquares(matrix, allocator);
     return count;
 }
 
@@ -50,19 +63,25 @@ fn parse(input: []const u8, allocator: std.mem.Allocator) ![][]u8 {
 
 fn allSquare(input: [4]u8) bool {
     for (input) |value| {
-        if (value != '#') return false;
+        if (!isSquare(value)) return false;
     }
     return true;
 }
 
+fn isSquare(input: u8) bool {
+    return input == '#';
+}
+
 fn countSquares(input: [][]u8, start: Point) !usize {
-    if (input[start.row][start.column] != '#') return 0;
+    const start_row: usize = @intCast(start.row);
+    const start_col: usize = @intCast(start.column);
+    if (input[start_row][start_col] != '#') return 0;
     var squares: usize = 0;
 
-    const top = input[start.row];
-    const left = start.column;
-    var bottom = start.row + 1;
-    var right = start.column + 1;
+    const top = input[start_row];
+    const left = start_col;
+    var bottom = start_row + 1;
+    var right = start_col + 1;
 
     while (bottom < input.len and right < top.len) : ({
         bottom += 1;
@@ -76,4 +95,115 @@ fn countSquares(input: [][]u8, start: Point) !usize {
     }
 
     return squares;
+}
+
+fn countAllSquares(input: [][]u8, allocator: std.mem.Allocator) !usize {
+    var count: usize = 0;
+
+    const sides = try findSides(input, allocator);
+    defer allocator.free(sides);
+
+    for (sides) |side| {
+        if (!isPartOfSquare(input, side)) continue;
+        count += 1;
+    }
+
+    return count;
+}
+
+fn findSides(input: [][]u8, allocator: std.mem.Allocator) ![]Side {
+    var result: std.ArrayList(Side) = .empty;
+    errdefer result.deinit(allocator);
+
+    for (input, 0..) |row, row_index| {
+        for (row, 0..) |value, column_index| {
+            const point: Point = .{ .column = @intCast(column_index), .row = @intCast(row_index) };
+            if (!isSquare(value)) continue;
+
+            const ends = try findPoints(input, point, allocator);
+            defer allocator.free(ends);
+
+            const sides = try createSides(point, ends, allocator);
+            defer allocator.free(sides);
+
+            try result.appendSlice(allocator, sides);
+        }
+    }
+
+    return result.toOwnedSlice(allocator);
+}
+
+fn findPoints(input: [][]u8, start: Point, allocator: std.mem.Allocator) ![]Point {
+    var points: std.ArrayList(Point) = .empty;
+    errdefer points.deinit(allocator);
+    const start_col: usize = @intCast(start.column);
+    const start_row: usize = @intCast(start.row);
+    var row = start_row;
+    while (row < input.len) : (row += 1) {
+        var col = start_col + 1;
+        while (col < input[row].len) : (col += 1) {
+            if (!isSquare(input[row][col])) continue;
+            try points.append(allocator, .{ .column = @intCast(col), .row = @intCast(row) });
+        }
+    }
+
+    return points.toOwnedSlice(allocator);
+}
+
+fn createSides(start: Point, ends: []Point, allocator: std.mem.Allocator) ![]Side {
+    var result: std.ArrayList(Side) = .empty;
+    errdefer result.deinit(allocator);
+
+    for (ends) |end| {
+        const side: Side = .{ .start = start, .end = end };
+        if (!validateSide(side)) continue;
+        try result.append(allocator, side);
+    }
+
+    return result.toOwnedSlice(allocator);
+}
+
+fn isPartOfSquare(input: [][]u8, side: Side) bool {
+    var vector = getVector(side);
+    vector = turn90(vector);
+    const pointC = walk(side.end, vector);
+    if (!validatePoint(input, pointC)) return false;
+    const row_c: usize = @intCast(pointC.row);
+    const col_c: usize = @intCast(pointC.column);
+    if (!isSquare(input[row_c][col_c])) return false;
+    vector = turn90(vector);
+    const pointD = walk(pointC, vector);
+    if (!validatePoint(input, pointD)) return false;
+    const row_d: usize = @intCast(pointD.row);
+    const col_d: usize = @intCast(pointD.column);
+    return validatePoint(input, pointD) and isSquare(input[row_d][col_d]);
+}
+
+fn turn90(input: Vector) Vector {
+    return .{ .column = -input.row, .row = input.column };
+}
+
+fn walk(point: Point, vector: Vector) Point {
+    return .{ .column = point.column + vector.column, .row = point.row + vector.row };
+}
+
+fn getVector(side: Side) Vector {
+    return .{ .column = side.end.column - side.start.column, .row = side.end.row - side.start.row };
+}
+
+fn validatePoint(input: [][]u8, point: Point) bool {
+    if (point.row < 0 or point.column < 0) return false;
+
+    const row: usize = @intCast(point.row);
+    const column: usize = @intCast(point.column);
+
+    if (row >= input.len) return false;
+    if (column >= input[row].len) return false;
+    return true;
+}
+
+fn validateSide(side: Side) bool {
+    if (side.start.row > side.end.row) return false;
+    if (side.end.column - side.start.column < 0) return false;
+    return true;
 }
