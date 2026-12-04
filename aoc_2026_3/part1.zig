@@ -6,11 +6,11 @@ const isSquare = common.isSquare;
 
 pub fn main(init: std.process.Init) !void {
     const input = @embedFile("data.txt");
-    const part1Result = try part1(input, init.gpa);
+    const part1Result = try solve(input, init.gpa);
     std.debug.print("part1: {d}\n", .{part1Result});
 }
 
-pub fn part1(input: []const u8, allocator: std.mem.Allocator) !usize {
+pub fn solve(input: []const u8, allocator: std.mem.Allocator) !usize {
     const matrix = try parse(input, allocator);
     defer {
         for (matrix) |row| allocator.free(row);

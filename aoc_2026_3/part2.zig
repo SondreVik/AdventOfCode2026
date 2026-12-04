@@ -10,11 +10,11 @@ const Vector = struct { column: i64, row: i64 };
 
 pub fn main(init: std.process.Init) !void {
     const input = @embedFile("data.txt");
-    const part2Result = try part2(input, init.gpa);
+    const part2Result = try solve(input, init.gpa);
     std.debug.print("part2: {d}\n", .{part2Result});
 }
 
-pub fn part2(input: []const u8, allocator: std.mem.Allocator) !usize {
+pub fn solve(input: []const u8, allocator: std.mem.Allocator) !usize {
     const matrix = try parse(input, allocator);
     defer {
         for (matrix) |row| allocator.free(row);
