@@ -25,8 +25,11 @@ pub fn solve(input: []const u8, allocator: std.mem.Allocator) !usize {
 
 fn evaluate(input: []const u8, allocator: std.mem.Allocator) !usize {
     if (onlyNeedsOne(input)) return 1;
-    const parts = try splitInMultiples(input, allocator);
-    defer allocator.free(parts);
+    const split = try splitInMultiples(input, allocator);
+    defer allocator.free(split.buffer);
+    defer allocator.free(split.parts);
+    const parts = split.parts;
+
     const partCount = parts[0].len;
     var charCount: usize = 0;
     for (parts) |part| {
@@ -90,20 +93,16 @@ fn countChars(part: []const u8) usize {
     return count;
 }
 
-fn splitInMultiples(input: []const u8, allocator: std.mem.Allocator) ![][]const u8 {
+fn splitInMultiples(input: []const u8, allocator: std.mem.Allocator) !Split {
     for (2..input.len) |multiple| {
         const result = try splitByMultiple(input, multiple, allocator);
-        const parts = result.parts;
-        if (!repeats(parts)) {
-            allocator.free(result.parts);
-            allocator.free(result.buffer);
-            continue;
-        }
-        return parts;
+        if (repeats(result.parts)) return result;
+        allocator.free(result.parts);
+        allocator.free(result.buffer);
     }
     const parts = try allocator.alloc([]const u8, 1);
     parts[0] = input;
-    return parts;
+    return .{ .buffer = &.{}, .parts = parts };
 }
 
 fn onlyNeedsOne(input: []const u8) bool {
