@@ -40,7 +40,7 @@ fn evaluate(input: []const u8, allocator: std.mem.Allocator) !usize {
     if (partCount == charCount) return charCount;
     const partial = try findPartialPattern(parts, allocator);
     defer allocator.free(partial);
-    return countChars(partial);
+    return partial.len;
 }
 
 fn calculate(input: []u8, allocator: std.mem.Allocator, charIndex: usize, chars: []u8) usize {
@@ -107,9 +107,12 @@ fn splitInMultiples(input: []const u8, allocator: std.mem.Allocator) !Split {
 
 fn onlyNeedsOne(input: []const u8) bool {
     var count: usize = 0;
+    var seen: u8 = '?';
+
     for (input) |value| {
-        if (value != '?') {
+        if (value != '?' and value != seen) {
             count += 1;
+            seen = value;
         }
         if (count > 1) return false;
     }
