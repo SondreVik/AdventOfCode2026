@@ -10,7 +10,7 @@ pub fn main(init: std.process.Init) !void {
 }
 
 pub fn solve(input: []const u8, allocator: std.mem.Allocator) !usize {
-    const relations = try common.parse(input, allocator);
+    const relations = try common.parse(input, allocator, false);
     defer allocator.free(relations);
 
     const cells = try createCells(relations, allocator);
