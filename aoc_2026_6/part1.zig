@@ -1,7 +1,7 @@
 const std = @import("std");
+const common = @import("common.zig");
 
 const Cell = struct { value: usize, neighbors: std.ArrayList(usize) };
-const Relation = struct { from: usize, to: usize };
 
 pub fn main(init: std.process.Init) !void {
     const input = @embedFile("data.txt");
@@ -10,42 +10,12 @@ pub fn main(init: std.process.Init) !void {
 }
 
 pub fn solve(input: []const u8, allocator: std.mem.Allocator) !usize {
-    const cells = try parse(input, allocator);
+    const relations = try common.parse(input, allocator);
+    defer allocator.free(relations);
+
+    const cells = try createCells(relations, allocator);
     defer freeCells(cells, allocator);
     return try evaluateCells(cells, allocator);
-}
-
-fn parse(input: []const u8, allocator: std.mem.Allocator) ![]Cell {
-    var relations: std.ArrayList(Relation) = .empty;
-    defer relations.deinit(allocator);
-
-    var lines = std.mem.splitScalar(u8, input, '\n');
-    while (lines.next()) |value| {
-        const line = std.mem.trimEnd(u8, value, "\r");
-        if (line.len == 0) continue;
-        const newRelations = try parseLine(line, allocator);
-        defer allocator.free(newRelations);
-        try relations.appendSlice(allocator, newRelations);
-    }
-
-    return createCells(relations.items, allocator);
-}
-
-fn parseLine(line: []const u8, allocator: std.mem.Allocator) ![]Relation {
-    var relations: std.ArrayList(Relation) = .empty;
-    errdefer relations.deinit(allocator);
-
-    const dash = std.mem.indexOfScalar(u8, line, '-') orelse return error.MissingDash;
-    const from = try std.fmt.parseInt(usize, line[0..dash], 10);
-    var neighbors = std.mem.splitScalar(u8, line[dash + 1 ..], ',');
-
-    while (neighbors.next()) |neighbor| {
-        const to: usize = try std.fmt.parseInt(usize, neighbor, 10);
-        try relations.append(allocator, .{ .from = from, .to = to });
-        try relations.append(allocator, .{ .from = to, .to = from });
-    }
-
-    return relations.toOwnedSlice(allocator);
 }
 
 fn freeCells(cells: []const Cell, allocator: std.mem.Allocator) void {
@@ -104,7 +74,7 @@ fn reduceCells(cells: []const Cell, loners: []const usize, allocator: std.mem.Al
     return reducedCells.toOwnedSlice(allocator);
 }
 
-fn createCells(relations: []const Relation, allocator: std.mem.Allocator) ![]Cell {
+fn createCells(relations: []const common.Relation, allocator: std.mem.Allocator) ![]Cell {
     var cellsById = std.AutoHashMap(usize, Cell).init(allocator);
     defer cellsById.deinit();
     errdefer {
