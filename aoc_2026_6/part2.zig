@@ -75,9 +75,9 @@ pub fn solve(input: []const u8, knownCoordinates: []const CellPosition, target: 
         try localKnownCoordinates.append(allocator, localKnown);
     }
 
-    const skew = try findTransform(localKnownCoordinates.items, knownCoordinates);
+    const transform = try findTransform(localKnownCoordinates.items, knownCoordinates);
     const localTargetCoordinate = map.get(target) orelse return error.LocalTargetCoordinateNotFound;
-    const globalTargetCoordinate = convert(localTargetCoordinate, skew);
+    const globalTargetCoordinate = convert(localTargetCoordinate, transform);
     return print(globalTargetCoordinate, allocator);
 }
 
